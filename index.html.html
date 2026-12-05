@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小小國語王</title>
+<style>
+:root{--bg:#fff8e7;--card:#fff;--tx:#2b2b3a;--mut:#6b6b80;--pri:#ff7a45;--pri2:#ffe1d3;--ok:#2e9e5b;--okbg:#d8f5e3;--ng:#d6453d;--ngbg:#fde0de;--bd:#f0d9a8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1f1d2b;--card:#2b2940;--tx:#f3f0ff;--mut:#b4b0cc;--pri:#ff935f;--pri2:#4a3430;--ok:#6fdc9a;--okbg:#1f4a33;--ng:#ff8a82;--ngbg:#51282a;--bd:#454066}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:18px;line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:30px;margin:8px 0;text-align:center}h2{font-size:22px;margin:4px 0 12px}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:20px;padding:18px;margin:12px 0}
+button,select,input,textarea{font:inherit;color:var(--tx)}
+button{background:var(--pri);color:#fff;border:0;border-radius:14px;padding:12px 20px;font-weight:700;cursor:pointer;margin:4px}
+button.alt{background:var(--pri2);color:var(--tx)}button:disabled{opacity:.4}
+.menu{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.menu button{padding:22px;font-size:22px}
+select,input[type=text],textarea{width:100%;background:var(--bg);border:2px solid var(--bd);border-radius:12px;padding:10px;margin:6px 0}
+textarea{min-height:110px}label{font-weight:700;display:block;margin-top:8px}
+.sent{font-size:34px;line-height:1.9;text-align:center;min-height:130px;padding:10px}
+.sent span{padding:2px 4px;border-radius:8px}.sent .on{background:var(--pri2);color:var(--pri);font-weight:700}
+.timer{font-size:22px;text-align:center;color:var(--mut);min-height:34px}
+.bar{height:12px;background:var(--pri2);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);transition:width .3s}
+.q{font-size:24px;font-weight:700;margin:10px 0}
+.opt{display:block;width:100%;text-align:left;background:var(--card);color:var(--tx);border:2px solid var(--bd);font-weight:500;margin:8px 0}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}.opt.ng{background:var(--ngbg);border-color:var(--ng)}
+.cols{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.cols button{margin:0;width:100%;text-align:left;background:var(--card);color:var(--tx);border:3px solid var(--bd);font-weight:500;font-size:17px}
+.c0{border-color:#e8590c!important}.c1{border-color:#1c7ed6!important}.c2{border-color:#2f9e44!important}.c3{border-color:#ae3ec9!important}
+.sel{background:var(--pri2)!important}
+.fb{margin:10px 0;padding:12px;border-radius:12px;font-weight:700}.fb.ok{background:var(--okbg);color:var(--ok)}.fb.ng{background:var(--ngbg);color:var(--ng)}
+.big{font-size:64px;text-align:center}.score{font-size:48px;text-align:center;font-weight:800}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.hide{display:none}.note{color:var(--mut);font-size:15px}
+</style></head><body><main>
+<h1>📚 小小國語王</h1>
+<div id="app"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),app=$('app');
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={lessons:[{title:'範例：春天',text:'春天來了，花兒都開了。小鳥在樹上唱歌。小朋友在草地上快樂地奔跑。',words:'奔跑=很快地向前跑\n快樂=心裡高興、舒服\n草地=長滿草的地方\n唱歌=用好聽的聲音唱出歌曲\n開=花朵綻放'}],cur:0};
+try{const x=JSON.parse(localStorage.getItem('cnGame')||'null');if(x&&x.lessons&&x.lessons.length)S=x}catch(e){}
+const save=()=>{try{localStorage.setItem('cnGame',JSON.stringify(S))}catch(e){}};
+const L=()=>S.lessons[S.cur]||S.lessons[0];
+const words=l=>l.words.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const i=s.search(/[=＝:：]/);return i>0?{w:s.slice(0,i).trim(),d:s.slice(i+1).trim()}:null}).filter(x=>x&&x.d);
+let run=0,timerId=null;
+function stopAll(){run++;clearInterval(timerId);try{speechSynthesis.cancel()}catch(e){}}
+function lessonPicker(){return `<select id="pick">${S.lessons.map((l,i)=>`<option value="${i}" ${i==S.cur?'selected':''}>${esc(l.title)}</option>`).join('')}</select>`}
+function home(){stopAll();app.innerHTML=`<div class="card"><h2>選擇課文</h2>${lessonPicker()}</div>
+<div class="menu"><button onclick="teach()">🔊 跟著唸課文</button><button onclick="quizSetup()">📝 開始測驗</button><button class="alt" onclick="lib()">✏️ 課文與題庫</button></div>`;
+$('pick').onchange=e=>{S.cur=+e.target.value;save()}}
+function lib(){stopAll();const l=L();app.innerHTML=`<div class="card"><h2>課文與題庫</h2>
+<label>選擇已有課文</label>${lessonPicker()}
+<label>課文標題</label><input type="text" id="t" value="${esc(l.title)}">
+<label>課文內容（手動輸入）</label><textarea id="x">${esc(l.text)}</textarea>
+<div class="row"><button class="alt" onclick="$('f1').click()">📷 用圖片輸入課文</button><input type="file" id="f1" accept="image/*" class="hide"></div>
+<label>測驗題庫：每行「詞語=解釋」（至少4個）</label><textarea id="w">${esc(l.words)}</textarea>
+<div class="row"><button class="alt" onclick="$('f2').click()">📷 用圖片輸入題庫</button><input type="file" id="f2" accept="image/*" class="hide"></div>
+<p class="note" id="st">圖片輸入會自動辨識文字，辨識後請檢查、修改再儲存。</p>
+<div class="row"><button onclick="saveL(false)">💾 儲存</button><button class="alt" onclick="saveL(true)">➕ 另存為新課文</button><button class="alt" onclick="delL()">🗑️ 刪除此課文</button><button class="alt" onclick="home()">← 返回</button></div></div>`;
+$('pick').onchange=e=>{S.cur=+e.target.value;save();lib()};
+$('f1').onchange=e=>ocr(e.target.files[0],'x','請把圖片中的繁體中文課文逐字完整抄寫出來，保留標點符號與段落。只輸出課文本文，不要任何說明。');
+$('f2').onchange=e=>ocr(e.target.files[0],'w','請從圖片中找出所有「詞語」與其「解釋」，每行輸出一組，格式為「詞語=解釋」。使用繁體中文，只輸出清單，不要任何說明。')}
+async function ocr(f,target,p){if(!f)return;const st=$('st');st.textContent='辨識中，請稍候…';
+try{const s=await claude.use('sample');if(!s)throw 0;const r=await s(p,{images:[f],cache:false});$(target).value=r.text.trim();st.textContent='✅ 辨識完成，請檢查內容後儲存。'}
+catch(e){st.textContent='⚠️ 無法使用圖片辨識，請改用手動輸入。'}}
+function saveL(isNew){const o={title:$('t').value.trim()||'未命名課文',text:$('x').value.trim(),words:$('w').value.trim()};
+if(isNew){S.lessons.push(o);S.cur=S.lessons.length-1}else S.lessons[S.cur]=o;save();home()}
+function delL(){if(S.lessons.length<2){alert('至少要保留一篇課文');return}S.lessons.splice(S.cur,1);S.cur=0;save();lib()}
+/* 教學 */
+function teach(){stopAll();const l=L(),ss=l.text.split(/(?<=[。！？!?])|\n/).map(s=>s.trim()).filter(Boolean);
+if(!ss.length){alert('這篇課文還沒有內容');return lib()}
+app.innerHTML=`<div class="card"><h2>跟著唸：${esc(l.title)}</h2><div class="bar"><i id="pg" style="width:0"></i></div>
+<div class="sent" id="sn">${ss.map((s,i)=>`<span id="s${i}">${esc(s)}</span>`).join('')}</div>
+<div class="timer" id="tm">按「開始」，聽一句、跟著唸一句</div>
+<div class="row" style="justify-content:center"><button id="go">▶ 開始</button><button class="alt" id="skip">⏭ 下一句</button><button class="alt" onclick="home()">← 返回</button></div>
+<p class="note">每唸完一句，會停 10 秒讓你跟著唸，再繼續下一句。</p></div>`;
+let idx=0;const play=i=>{stopAll();const my=run;idx=i;
+if(i>=ss.length){$('tm').innerHTML='🎉 教學完成！<br><button onclick="quizSetup()">進入測驗</button>';$('pg').style.width='100%';return}
+ss.forEach((_,k)=>$('s'+k).className=k==i?'on':'');$('pg').style.width=(i/ss.length*100)+'%';$('tm').textContent='🔊 請仔細聽…';
+const next=()=>{if(my!==run)return;let n=10;$('tm').textContent='🗣️ 換你唸！剩 '+n+' 秒';timerId=setInterval(()=>{if(my!==run){clearInterval(timerId);return}n--;$('tm').textContent='🗣️ 換你唸！剩 '+n+' 秒';if(n<=0){clearInterval(timerId);play(i+1)}},1000)};
+try{const u=new SpeechSynthesisUtterance(ss[i]);u.lang='zh-TW';u.rate=.8;u.onend=next;u.onerror=next;speechSynthesis.speak(u)}catch(e){setTimeout(next,2500)}};
+$('go').onclick=()=>{$('go').textContent='↺ 重新開始';play(0)};$('skip').onclick=()=>{if($('go').textContent!=='▶ 開始')play(idx+1)}}
+function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-TW';u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+/* 測驗 */
+function quizSetup(){stopAll();const n=words(L()).length;
+app.innerHTML=`<div class="card"><h2>選擇測驗方式</h2><p>課文：${esc(L().title)}（題庫 ${n} 個詞語）</p>
+${n<4?'<div class="fb ng">題庫至少需要 4 個詞語，請先到「課文與題庫」新增。</div>':''}
+<div class="menu"><button onclick="quiz('match')" ${n<4?'disabled':''}>🔗 ① 詞語解釋配對</button><button onclick="quiz('mc')" ${n<4?'disabled':''}>✅ ② 詞語選擇題</button></div>
+<button class="alt" onclick="home()">← 返回</button></div>`}
+let Q;
+function quiz(mode){const W=words(L());let pool=[];while(pool.length<15)pool=pool.concat(shuf(W));
+Q={mode,W,i:0,score:0,qs:[]};
+for(let k=0;k<15;k++){if(mode=='mc'){const t=pool[k],o=shuf(W.filter(x=>x.w!==t.w)).slice(0,3);Q.qs.push({t,opts:shuf([t,...o])})}
+else{const g=shuf(W).slice(0,4);Q.qs.push({g,defs:shuf(g)})}}ask()}
+function head(){return `<div class="bar"><i style="width:${Q.i/15*100}%"></i></div><div class="row" style="justify-content:space-between"><span class="note">第 ${Q.i+1} / 15 題　目前答對 ${Q.score} 題</span><button class="alt" onclick="if(confirm('要離開測驗回到首頁嗎？'))home()">🏠 回首頁</button></div>`}
+function ask(){if(Q.i>=15)return result();const q=Q.qs[Q.i];
+if(Q.mode=='mc'){app.innerHTML=`<div class="card">${head()}<div class="q">哪一個詞語的意思是：<br>「${esc(q.t.d)}」 <button class="alt" id="rp">🔊 再聽一次</button></div>${q.opts.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o.w)}</button>`).join('')}<div id="fb"></div></div>`;
+const qt='哪一個詞語的意思是：'+q.t.d;$('rp').onclick=()=>say(qt);say(qt);let tries=0;
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const ok=q.opts[b.dataset.k].w===q.t.w;if(!ok){tries++;b.classList.add('ng');b.disabled=true;$('fb').innerHTML='<div class="fb ng">❌ 答錯了，請再選一次</div>';say('答錯了，請再選一次');return}
+document.querySelectorAll('.opt').forEach(x=>x.disabled=true);b.classList.add('ok');if(!tries)Q.score++;fb(true,'正確答案：'+q.t.w+'（'+q.t.d+'）');say('答對了！正確答案是'+q.t.w+'，'+q.t.d)})}
+else askMatch(q)}
+function askMatch(q){
+const COL=['#e8590c','#1c7ed6','#2f9e44','#ae3ec9'];let sel=null,fin=0,bad=0,busy=false;
+const bt=(a,k,t)=>`<button data-${a}="${k}" style="margin-bottom:10px">${esc(t)}</button>`;
+app.innerHTML=`<div class="card">${head()}<div class="q">先點左邊的詞語，再點右邊的解釋來連線</div><div id="mw" style="position:relative"><svg id="ln" style="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible"></svg><div class="cols" style="gap:56px"><div>${q.g.map((g,k)=>bt('w',k,g.w)).join('')}</div><div>${q.defs.map((d,k)=>bt('d',k,d.d)).join('')}</div></div></div><div id="fb"></div></div>`;
+const mw=$('mw'),svg=$('ln'),Lb=[...document.querySelectorAll('[data-w]')],Rb=[...document.querySelectorAll('[data-d]')];
+const pos=(e,left)=>{const r=e.getBoundingClientRect(),m=mw.getBoundingClientRect();return[(left?r.left:r.right)-m.left,r.top+r.height/2-m.top]};
+const line=(k,d)=>{const A=pos(Lb[k],0),B=pos(Rb[d],1),l=document.createElementNS('http://www.w3.org/2000/svg','line');
+l.setAttribute('x1',A[0]);l.setAttribute('y1',A[1]);l.setAttribute('x2',B[0]);l.setAttribute('y2',B[1]);l.setAttribute('stroke',COL[k]);l.setAttribute('stroke-width',5);l.setAttribute('stroke-linecap','round');svg.appendChild(l);return l};
+Lb.forEach((b,k)=>b.onclick=()=>{if(busy||b.dataset.lock)return;Lb.forEach(x=>{if(!x.dataset.lock){x.classList.remove('sel');x.style.borderColor=''}});sel=k;b.classList.add('sel');b.style.borderColor=COL[k];say(q.g[k].w)});
+Rb.forEach((b,d)=>b.onclick=()=>{if(busy||b.dataset.lock)return;say(q.defs[d].d);if(sel==null)return;
+const k=sel,ok=q.defs[d].w===q.g[k].w,l=line(k,d);b.style.borderColor=COL[k];busy=true;
+if(ok){[Lb[k],b].forEach(x=>{x.dataset.lock=1;x.classList.remove('sel');x.style.background='var(--okbg)';x.style.borderColor=COL[k]});sel=null;busy=false;fin++;say('答對了');
+if(fin==4){if(!bad)Q.score++;setTimeout(()=>{$('fb').innerHTML=`<div class="fb ${bad?'ng':'ok'}">${bad?'這一題有連錯過，再記一記喔':'🎉 這一題全部連對！'}</div><button onclick="Q.i++;ask()">${Q.i==14?'看成績':'下一題 ▶'}</button>`},500)}}
+else{bad++;l.setAttribute('stroke','#d6453d');[Lb[k],b].forEach(x=>x.style.background='var(--ngbg)');say('答錯了，請再試一次');
+setTimeout(()=>{l.remove();Lb[k].style.background='';Lb[k].style.borderColor='';Lb[k].classList.remove('sel');b.style.background='';b.style.borderColor='';sel=null;busy=false},1100)}})}
+function fb(ok,txt){$('fb').innerHTML=`<div class="fb ${ok?'ok':'ng'}">${ok?'🎉 答對了！':'❌ 答錯了'}　${esc(txt)}</div><button onclick="Q.i++;ask()">${Q.i==14?'看成績':'下一題 ▶'}</button>`}
+function result(){const s=Q.score,w=15-s,r=Q.mode=='match'?(w==0?['很棒','🏆','var(--ok)']:w<=2?['很好','👍','var(--pri)']:['加油','💪','var(--ng)']):(s==15?['很棒','🏆','var(--ok)']:s>=12?['不錯','👍','var(--pri)']:['再加油','💪','var(--ng)']);
+app.innerHTML=`<div class="card" style="text-align:center"><div class="big">${r[1]}</div><div class="score" style="color:${r[2]}">${r[0]}</div><p>15 題答對 <b style="font-size:32px">${s}</b> 題${Q.mode=='match'?'（答錯 '+w+' 題）':''}</p>
+<button onclick="quiz('${Q.mode}')">🔁 再測一次</button><button class="alt" onclick="quizSetup()">換測驗方式</button><button class="alt" onclick="teach()">回去再聽課文</button><button class="alt" onclick="home()">回首頁</button></div>`}
+home();
+</script></body></html>
