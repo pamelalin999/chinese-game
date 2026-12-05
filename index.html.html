@@ -18,7 +18,7 @@ button.alt{background:var(--pri2);color:var(--tx)}button:disabled{opacity:.4}
 select,input[type=text],textarea{width:100%;background:var(--bg);border:2px solid var(--bd);border-radius:12px;padding:10px;margin:6px 0}
 textarea{min-height:110px}label{font-weight:700;display:block;margin-top:8px}
 .sent{font-size:34px;line-height:1.9;text-align:center;min-height:130px;padding:10px}
-.sent span{padding:2px 4px;border-radius:8px}.sent .on{background:var(--pri2);color:var(--pri);font-weight:700}
+.sent span{opacity:.4;transition:opacity .2s}.sent span.cur{opacity:1}.sent .ch{font-style:normal;padding:1px 0;border-radius:6px}.sent .ch.on{background:var(--pri2);color:var(--pri);font-weight:800}
 .timer{font-size:22px;text-align:center;color:var(--mut);min-height:34px}
 .bar{height:12px;background:var(--pri2);border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri);transition:width .3s}
 .q{font-size:24px;font-weight:700;margin:10px 0}
@@ -69,19 +69,36 @@ function saveL(isNew){const o={title:$('t').value.trim()||'未命名課文',text
 if(isNew){S.lessons.push(o);S.cur=S.lessons.length-1}else S.lessons[S.cur]=o;save();home()}
 function delL(){if(S.lessons.length<2){alert('至少要保留一篇課文');return}S.lessons.splice(S.cur,1);S.cur=0;save();lib()}
 /* 教學 */
-function teach(){stopAll();const l=L(),ss=l.text.split(/(?<=[。！？!?])|\n/).map(s=>s.trim()).filter(Boolean);
+function teach(){stopAll();const l=L(),ss=l.text.split(/(?<=[。！？!?])|\n/).map(x=>x.trim()).filter(Boolean);
 if(!ss.length){alert('這篇課文還沒有內容');return lib()}
 app.innerHTML=`<div class="card"><h2>跟著唸：${esc(l.title)}</h2><div class="bar"><i id="pg" style="width:0"></i></div>
-<div class="sent" id="sn">${ss.map((s,i)=>`<span id="s${i}">${esc(s)}</span>`).join('')}</div>
-<div class="timer" id="tm">按「開始」，聽一句、跟著唸一句</div>
-<div class="row" style="justify-content:center"><button id="go">▶ 開始</button><button class="alt" id="skip">⏭ 下一句</button><button class="alt" onclick="home()">← 返回</button></div>
-<p class="note">每唸完一句，會停 10 秒讓你跟著唸，再繼續下一句。</p></div>`;
-let idx=0;const play=i=>{stopAll();const my=run;idx=i;
-if(i>=ss.length){$('tm').innerHTML='🎉 教學完成！<br><button onclick="quizSetup()">進入測驗</button>';$('pg').style.width='100%';return}
-ss.forEach((_,k)=>$('s'+k).className=k==i?'on':'');$('pg').style.width=(i/ss.length*100)+'%';$('tm').textContent='🔊 請仔細聽…';
-const next=()=>{if(my!==run)return;let n=10;$('tm').textContent='🗣️ 換你唸！剩 '+n+' 秒';timerId=setInterval(()=>{if(my!==run){clearInterval(timerId);return}n--;$('tm').textContent='🗣️ 換你唸！剩 '+n+' 秒';if(n<=0){clearInterval(timerId);play(i+1)}},1000)};
-try{const u=new SpeechSynthesisUtterance(ss[i]);u.lang='zh-TW';u.rate=.8;u.onend=next;u.onerror=next;speechSynthesis.speak(u)}catch(e){setTimeout(next,2500)}};
-$('go').onclick=()=>{$('go').textContent='↺ 重新開始';play(0)};$('skip').onclick=()=>{if($('go').textContent!=='▶ 開始')play(idx+1)}}
+<div class="sent" id="sn">${ss.map((x,i)=>`<span id="s${i}">${[...x].map((c,j)=>`<i class="ch" id="c${i}_${j}">${esc(c)}</i>`).join('')}</span>`).join('')}</div>
+<div class="timer" id="tm">按「開始」，先聽一遍，再跟著唸一遍</div>
+<div class="row" style="justify-content:center"><button id="go">▶ 開始</button><button class="alt" id="pz">⏸ 暫停</button><button class="alt" id="skip">⏭ 下一句</button><button class="alt" onclick="home()">← 返回</button></div>
+<p class="note">每一句會先正常音量唸一遍，接著音量降到最小再唸一遍，請跟著顏色一起唸；唸完停 3 秒，再換下一句。</p></div>`;
+let idx=0,ph=1,mode='',cd=0,paused=false,started=false;
+const mark=(i,a,n)=>{document.querySelectorAll('.ch.on').forEach(e=>e.classList.remove('on'));if(a>=0)for(let k=0;k<(n||1);k++){const e=$('c'+i+'_'+(a+k));if(e)e.classList.add('on')}};
+const speak=(i,vol,done)=>{const my=run,t=ss[i];let fired=false,fin=false,j=0,est;
+const end=()=>{if(fin||my!==run)return;fin=true;clearInterval(est);mark(i,-1);done()};
+const u=new SpeechSynthesisUtterance(t);const slow=vol<1;u.lang='zh-TW';u.rate=slow?.35:.8;u.volume=vol;
+u.onboundary=e=>{if(my!==run||fin)return;fired=true;mark(i,e.charIndex,e.charLength>0?e.charLength:1)};
+u.onend=end;u.onerror=end;
+est=setInterval(()=>{if(my!==run||fin){clearInterval(est);return}if(!fired&&j<t.length){mark(i,j);j++}},slow?800:360);
+setTimeout(end,t.length*(slow?1000:450)+2500);
+try{speechSynthesis.speak(u)}catch(e){}};
+const wait=(i,n)=>{mode='wait';cd=n;const my=run,show=()=>{$('tm').textContent='⏳ 再想一想、多唸一次，剩 '+cd+' 秒'};show();
+timerId=setInterval(()=>{if(my!==run){clearInterval(timerId);return}cd--;if(cd<=0){clearInterval(timerId);play(i+1,1)}else show()},1000)};
+const play=(i,p)=>{stopAll();idx=i;ph=p;mode='speak';mark(0,-1);
+if(i>=ss.length){mode='done';ss.forEach((_,k)=>$('s'+k).className='');$('pg').style.width='100%';$('tm').innerHTML='🎉 教學完成！<br><button onclick="quizSetup()">進入測驗</button>';return}
+ss.forEach((_,k)=>$('s'+k).className=k==i?'cur':'');$('pg').style.width=(i/ss.length*100)+'%';
+$('tm').textContent=p==1?'🔊 請仔細聽，看看唸到哪個字':'🗣️ 換你唸！聲音變小了，請跟著顏色一起唸';
+speak(i,p==1?1:.01,()=>{if(p==1)play(i,2);else wait(i,3)})};
+const reset=()=>{paused=false;$('pz').textContent='⏸ 暫停'};
+$('go').onclick=()=>{started=true;reset();$('go').textContent='↺ 重新開始';play(0,1)};
+$('skip').onclick=()=>{if(!started||mode=='done')return;reset();play(idx+1,1)};
+$('pz').onclick=()=>{if(!started||mode=='done')return;
+if(!paused){paused=true;stopAll();mark(0,-1);$('pz').textContent='▶ 繼續';$('tm').textContent='⏸ 已暫停'}
+else{reset();if(mode=='wait')wait(idx,cd);else play(idx,ph)}}}
 function say(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-TW';u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
 /* 測驗 */
 function quizSetup(){stopAll();const n=words(L()).length;
@@ -96,7 +113,7 @@ for(let k=0;k<15;k++){if(mode=='mc'){const t=pool[k],o=shuf(W.filter(x=>x.w!==t.
 else{const g=shuf(W).slice(0,4);Q.qs.push({g,defs:shuf(g)})}}ask()}
 function head(){return `<div class="bar"><i style="width:${Q.i/15*100}%"></i></div><div class="row" style="justify-content:space-between"><span class="note">第 ${Q.i+1} / 15 題　目前答對 ${Q.score} 題</span><button class="alt" onclick="if(confirm('要離開測驗回到首頁嗎？'))home()">🏠 回首頁</button></div>`}
 function ask(){if(Q.i>=15)return result();const q=Q.qs[Q.i];
-if(Q.mode=='mc'){app.innerHTML=`<div class="card">${head()}<div class="q">哪一個詞語的意思是：<br>「${esc(q.t.d)}」 <button class="alt" id="rp">🔊 再聽一次</button></div>${q.opts.map((o,k)=>`<button class="opt" data-k="${k}">${esc(o.w)}</button>`).join('')}<div id="fb"></div></div>`;
+if(Q.mode=='mc'){app.innerHTML=`<div class="card">${head()}<div class="q">哪一個詞語的意思是：<br>「${esc(q.t.d)}」 <button class="alt" id="rp">🔊 再聽一次</button></div>${q.opts.map((o,k)=>`<button class="opt" data-k="${k}"><b>${'①②③④'[k]}</b>　${esc(o.w)}</button>`).join('')}<div id="fb"></div></div>`;
 const qt='哪一個詞語的意思是：'+q.t.d;$('rp').onclick=()=>say(qt);say(qt);let tries=0;
 document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{const ok=q.opts[b.dataset.k].w===q.t.w;if(!ok){tries++;b.classList.add('ng');b.disabled=true;$('fb').innerHTML='<div class="fb ng">❌ 答錯了，請再選一次</div>';say('答錯了，請再選一次');return}
 document.querySelectorAll('.opt').forEach(x=>x.disabled=true);b.classList.add('ok');if(!tries)Q.score++;fb(true,'正確答案：'+q.t.w+'（'+q.t.d+'）');say('答對了！正確答案是'+q.t.w+'，'+q.t.d)})}
